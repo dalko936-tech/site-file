@@ -1,0 +1,125 @@
+<!DOCTYPE html>
+<html lang="ru"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Dfrance</title>
+<style>
+:root{--bg:#0b0e14;--card:#151a24;--line:#262d3b;--txt:#f2f5fa;--mut:#8b95a7;--blue:#2f7bff;--blue2:#1b56c9;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px);color-scheme:dark}
+@media(prefers-color-scheme:light){:root:not([data-theme="dark"]){--bg:#f1f3f7;--card:#fff;--line:#d9dee7;--txt:#10151f;--mut:#5d6778;color-scheme:light}}
+:root[data-theme="dark"]{--bg:#0b0e14;--card:#151a24;--line:#262d3b;--txt:#f2f5fa;--mut:#8b95a7}
+*{box-sizing:border-box}html{scroll-padding-top:env(safe-area-inset-top,0px)}
+body{margin:0;background:var(--bg);color:var(--txt);font:16px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+header{display:flex;align-items:center;gap:12px;padding:14px 18px;border-bottom:1px solid var(--line);background:var(--card);position:sticky;top:env(safe-area-inset-top,0px);z-index:5}
+.logo{font-weight:800;font-size:22px;letter-spacing:.5px}.logo b{color:var(--blue)}
+nav{margin-left:auto;display:flex;gap:6px}
+nav a{color:var(--mut);text-decoration:none;padding:7px 12px;border-radius:999px;font-size:14px}
+nav a.on{background:var(--blue);color:#fff}
+main{max-width:860px;margin:0 auto;padding:22px 16px 80px}
+h1{font-size:26px;margin:6px 0 4px}p.sub{color:var(--mut);margin:0 0 20px}
+.list{display:grid;gap:10px}
+.row{display:flex;align-items:center;gap:14px;background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px}
+.ico{width:46px;height:46px;border-radius:12px;background:linear-gradient(135deg,var(--blue),var(--blue2));display:grid;place-items:center;font-weight:700;font-size:12px;color:#fff;flex:none}
+.info{min-width:0;flex:1}.name{font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.meta{color:var(--mut);font-size:13px}
+.btn{background:var(--blue);color:#fff;border:0;border-radius:10px;padding:10px 16px;font-weight:600;font-size:14px;cursor:pointer;text-decoration:none;white-space:nowrap}
+.btn:hover{background:var(--blue2)}.btn.ghost{background:transparent;color:var(--mut);border:1px solid var(--line)}
+.empty{text-align:center;color:var(--mut);padding:50px 10px;border:1px dashed var(--line);border-radius:14px}
+.plus{position:fixed;right:20px;bottom:calc(22px + env(safe-area-inset-bottom,0px));width:62px;height:62px;border-radius:50%;background:var(--blue);color:#fff;border:0;font-size:38px;line-height:1;cursor:pointer;box-shadow:0 8px 24px rgba(47,123,255,.45)}
+.plus:hover{background:var(--blue2)}
+dialog{background:var(--card);color:var(--txt);border:1px solid var(--line);border-radius:18px;padding:22px;width:min(420px,92vw)}
+dialog::backdrop{background:rgba(0,0,0,.6)}
+input[type=text]{width:100%;padding:11px;border-radius:10px;border:1px solid var(--line);background:var(--bg);color:var(--txt);font:inherit;margin:6px 0 12px}
+.drop{border:2px dashed var(--blue);border-radius:14px;padding:26px;text-align:center;color:var(--mut);cursor:pointer;margin:6px 0 12px}
+.acts{display:flex;gap:8px;justify-content:flex-end}#msg{color:var(--mut);font-size:13px;min-height:20px}
+</style></head><body>
+<header><div class="logo">D<b>france</b></div>
+<nav><a href="#files" id="n1">Файлы</a><a href="#studio" id="n2">Студия</a></nav></header>
+<main>
+<h1 id="h"></h1><p class="sub" id="s"></p>
+<div class="list" id="list"></div>
+</main>
+<button class="plus" id="plus" title="Загрузить файл" hidden>+</button>
+<dialog id="dlg"><h2 style="margin:0 0 8px">Загрузить файл</h2>
+<label class="drop" for="f" id="dz">Нажми и выбери файл</label>
+<input type="file" id="f" hidden>
+<input type="text" id="t" placeholder="Название файла">
+<div id="msg"></div>
+<div class="acts"><button class="btn ghost" id="x">Отмена</button><button class="btn" id="go">Выложить</button></div></dialog>
+<script>
+var db=null,assets=null,dls=null,uapi=null,owner=false,items=[],$=function(i){return document.getElementById(i)};
+function mode(){return location.hash==="#studio"?"studio":"files"}
+function size(b){return b>1048576?(b/1048576).toFixed(1)+" МБ":Math.max(1,Math.round(b/1024))+" КБ"}
+function render(){
+  var m=mode();$("n1").className=m==="files"?"on":"";$("n2").className=m==="studio"?"on":"";
+  $("h").textContent=m==="studio"?"Студия Dfrance":"Скачать файлы";
+  $("s").textContent=m==="studio"?"Выкладывай файлы кнопкой +. Они сразу появятся на странице «Файлы».":"Здесь только скачивание. Выбери файл и нажми «Скачать».";
+  $("plus").hidden=!(m==="studio"&&owner&&assets);
+  var L=$("list");L.textContent="";
+  if(m==="studio"&&!unlocked){$("plus").hidden=true;$("s").textContent="Введите пароль";gate(L);return}
+  if(!items.length){var e=document.createElement("div");e.className="empty";e.textContent=m==="studio"?"Пока пусто. Нажми + чтобы загрузить первый файл.":"Файлов пока нет.";L.appendChild(e);return}
+  items.forEach(function(it){
+    var r=document.createElement("div");r.className="row";
+    var ic=document.createElement("div");ic.className="ico";ic.textContent=(String(it.ext||"file").slice(0,4)).toUpperCase();
+    var inf=document.createElement("div");inf.className="info";
+    var n=document.createElement("div");n.className="name";n.textContent=it.title;
+    var mt=document.createElement("div");mt.className="meta";mt.textContent=size(it.size||0);
+    inf.appendChild(n);inf.appendChild(mt);r.appendChild(ic);r.appendChild(inf);
+    if(it.parts&&it.parts.length){
+      var b=document.createElement("button");b.className="btn";b.textContent="Скачать";
+      b.onclick=function(){bigDl(it,b)};r.appendChild(b)}
+    else if(/^\/_blob\/[0-9a-f]{32}$/.test(it.url||"")){
+      var a=document.createElement("a");a.className="btn";a.textContent="Скачать";a.href=it.url;a.setAttribute("download",it.fname||it.title);r.appendChild(a)}
+    if(m==="studio"&&owner){var d=document.createElement("button");d.className="btn ghost";d.textContent="Удалить";
+      d.onclick=function(){d.disabled=true;db.collection("files").doc(it.id).delete()};r.appendChild(d)}
+    L.appendChild(r)})
+}
+var CH=19*1048576,MAX=100*1048576,unlocked=false;
+function gate(L){
+  var w=document.createElement("div");w.className="row";w.style.flexDirection="column";w.style.alignItems="stretch";
+  var i=document.createElement("input");i.type="password";i.placeholder="Пароль";i.setAttribute("style","width:100%;padding:11px;border-radius:10px;border:1px solid var(--line);background:var(--bg);color:var(--txt);font:inherit");
+  var e=document.createElement("div");e.className="meta";
+  var g=document.createElement("button");g.className="btn";g.textContent="Войти";
+  async function ok(){
+    if(i.value!=="Germany_1941"){e.textContent="Неверный пароль";i.value="";return}
+    if(!db||!uapi){e.textContent="Нужно войти в аккаунт";return}
+    e.textContent="Проверяю аккаунт…";
+    try{var me=await uapi.id();var ref=db.collection("admin").doc("first");var sn=await ref.get();
+      if(!sn.exists){await ref.set({uid:me,t:Date.now()});owner=true;unlocked=true;render()}
+      else if(sn.data().uid===me){owner=true;unlocked=true;render()}
+      else{e.textContent="Доступ закрыт: пароль привязан к другому аккаунту";i.value=""}
+    }catch(x){e.textContent="Ошибка проверки, попробуй ещё раз"}}
+  g.onclick=ok;i.onkeydown=function(ev){if(ev.key==="Enter")ok()};
+  w.appendChild(i);w.appendChild(e);w.appendChild(g);L.appendChild(w)}
+async function bigDl(it,b){
+  if(!dls){alert("Скачивание недоступно");return}
+  try{var bl=[];for(var i=0;i<it.parts.length;i++){
+    b.textContent="Качаю "+(i+1)+"/"+it.parts.length+"…";
+    if(!/^\/_blob\/[0-9a-f]{32}$/.test(it.parts[i]))throw 0;
+    var r=await fetch(it.parts[i]);bl.push(await r.blob())}
+    await dls.save({filename:it.fname||it.title,data:new Blob(bl)})}
+  catch(e){alert("Не получилось скачать")}
+  b.textContent="Скачать"}
+window.addEventListener("hashchange",render);render();
+(async function(){
+  try{uapi=await claude.use("user")}catch(e){}
+  try{db=await claude.use("db");assets=await claude.use("assets");dls=await claude.use("downloads")}catch(e){}
+  if(db){db.collection("files").onSnapshot(function(s){
+    items=s.docs.map(function(d){var o=d.data()||{};o.id=d.id;return o}).sort(function(a,b){return(b.t||0)-(a.t||0)});render()},function(){render()})}
+  render();
+})();
+var dlg=$("dlg"),file=null;
+$("plus").onclick=function(){file=null;$("t").value="";$("msg").textContent="";$("dz").textContent="Нажми и выбери файл";dlg.showModal()};
+$("x").onclick=function(){dlg.close()};
+$("f").onchange=function(e){file=e.target.files[0];if(file){$("dz").textContent=file.name;if(!$("t").value)$("t").value=file.name.replace(/\.[^.]+$/,"")}};
+$("go").onclick=async function(){
+  if(!file||!assets||!db){$("msg").textContent="Выбери файл";return}
+  if(file.size>MAX){$("msg").textContent="Максимум 100 МБ";return}
+  $("msg").textContent="Загружаю…";
+  try{var doc={title:$("t").value||file.name,fname:file.name,ext:(file.name.split(".").pop()||"file"),size:file.size,t:Date.now()};
+    if(file.size<=CH){var r=await assets.upload(file);doc.url=r.url}
+    else{doc.parts=[];var n=Math.ceil(file.size/CH);
+      for(var i=0;i<n;i++){$("msg").textContent="Загружаю часть "+(i+1)+" из "+n+"…";
+        var p=await assets.upload(new Blob([file.slice(i*CH,(i+1)*CH)],{type:"text/plain"}));doc.parts.push(p.url)}}
+    await db.collection("files").add(doc);
+    dlg.close()}catch(e){$("msg").textContent="Не вышло загрузить (макс. 100 МБ)"}
+};
+</script></body></html>
